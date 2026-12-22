@@ -1,0 +1,21 @@
+# Environment
+.env
+.env.*
+!.env.example
+.venv/
+
+# Docker
+out/
+
+# Course materials
+report/
+task/
+AGENTS.md
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Django
+staticfiles/
+*.sqlite3
