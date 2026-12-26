@@ -1,3 +1,58 @@
-from django.contrib import admin
+"""Рабочие формы для сотрудников приютов."""
 
-# Register your models here.
+from django.contrib import admin
+from django.db.models import Count
+
+from .models import AdoptionRequest, Pet, Shelter
+
+
+class PetInline(admin.TabularInline):
+    """Карточки питомцев в форме приюта."""
+
+    model = Pet
+    fields = ("name", "species", "age_months", "vaccinated", "accepting_requests")
+    extra = 0
+    show_change_link = True
+
+
+@admin.register(Shelter)
+class ShelterAdmin(admin.ModelAdmin):
+    """Поиск приюта и просмотр его питомцев."""
+
+    list_display = ("name", "pet_count")
+    search_fields = ("name",)
+    inlines = (PetInline,)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(total_pets=Count("pets"))
+
+    @admin.display(description="Питомцев", ordering="total_pets")
+    def pet_count(self, obj):
+        """Количество питомцев в приюте."""
+        return obj.total_pets
+
+
+@admin.register(Pet)
+class PetAdmin(admin.ModelAdmin):
+    """Поиск и редактирование карточек питомцев."""
+
+    list_display = ("name", "shelter", "species", "age_months", "vaccinated",
+                    "accepting_requests")
+    list_select_related = ("shelter",)
+    list_filter = ("shelter", "species", "vaccinated", "accepting_requests")
+    search_fields = ("name", "shelter__name")
+    ordering = ("name", "id")
+    fieldsets = (
+        ("Карточка питомца", {"fields": ("name", "shelter", "species", "age_months")}),
+        ("Вакцинация и знакомство", {"fields": ("vaccinated", "accepting_requests")}),
+    )
+
+
+@admin.register(AdoptionRequest)
+class AdoptionRequestAdmin(admin.ModelAdmin):
+    """Поиск заявок по питомцу или заявителю."""
+
+    list_display = ("pet", "owner", "message")
+    list_select_related = ("pet__shelter", "owner")
+    search_fields = ("pet__name", "owner__username", "message")
+    list_filter = ("pet__shelter",)

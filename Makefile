@@ -7,7 +7,7 @@ LOCAL_ADDR ?= 127.0.0.1:8080
 .PHONY: env-up env-down env-cleanup socat-up socat-down \
         shelter-app-run shelter-app-stop shelter-app-logs \
         project-up project-down project-up-rebuild ps \
-        makemigrations migrate superuser shell test check local-init local-run
+        makemigrations migrate superuser shell test check local-init local-run seed staff-password
 
 env-up:
 	@$(COMPOSE) up -d --wait postgres
@@ -70,3 +70,9 @@ local-run: socat-up
 	@set -a && . ./.env && set +a && \
 		$(PYTHON) manage.py migrate && \
 		exec $(PYTHON) manage.py runserver $(LOCAL_ADDR)
+
+seed:
+	@$(MANAGE) seed_demo
+
+staff-password:
+	@$(MANAGE) changepassword demo_staff
