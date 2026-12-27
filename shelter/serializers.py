@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Pet
+from .models import AdoptionRequest, Pet
 
 
 class PetSerializer(serializers.ModelSerializer):
@@ -21,3 +21,23 @@ class PetSerializer(serializers.ModelSerializer):
             "vaccinated",
             "accepting_requests",
         )
+
+
+class AdoptionRequestSerializer(serializers.ModelSerializer):
+    owner = serializers.HiddenField(
+        default=serializers.CurrentUserDefault(),
+    )
+
+    class Meta:
+        model = AdoptionRequest
+        fields = (
+            "id",
+            "pet",
+            "owner",
+            "message",
+        )
+
+    def validate_pet(self, pet):
+        if not pet.accepting_requests:
+            raise serializers.ValidationError("Приём заявок закрыт.")
+        return pet
