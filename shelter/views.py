@@ -2,9 +2,14 @@ from rest_framework import mixins
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
+from rest_framework.pagination import PageNumberPagination
 
 from .models import AdoptionRequest, Pet
 from .serializers import AdoptionRequestSerializer, PetSerializer
+
+
+class PetPagination(PageNumberPagination):
+    page_size = 10
 
 
 class PetViewSet(ReadOnlyModelViewSet):
@@ -12,6 +17,7 @@ class PetViewSet(ReadOnlyModelViewSet):
 
     serializer_class = PetSerializer
     permission_classes = [AllowAny]
+    pagination_class = PetPagination
 
 
 class AdoptionRequestViewSet(
