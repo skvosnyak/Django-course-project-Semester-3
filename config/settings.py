@@ -33,6 +33,7 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     "rest_framework",
+    "django_filters",
     "shelter.apps.ShelterConfig",
     'django.contrib.admin',
     'django.contrib.auth',
