@@ -2,6 +2,7 @@
 
 from django.contrib import admin
 from django.db.models import Count
+from simple_history.admin import SimpleHistoryAdmin
 
 from .models import AdoptionRequest, Pet, Shelter
 
@@ -33,12 +34,13 @@ class ShelterAdmin(admin.ModelAdmin):
 
 
 @admin.register(Pet)
-class PetAdmin(admin.ModelAdmin):
+class PetAdmin(SimpleHistoryAdmin):
     """Поиск и редактирование карточек питомцев."""
 
     list_display = ("name", "shelter", "species", "age_months", "vaccinated",
                     "accepting_requests")
     list_select_related = ("shelter",)
+    history_list_display = ("age_months", "accepting_requests")
     list_filter = ("shelter", "species", "vaccinated", "accepting_requests")
     search_fields = ("name", "shelter__name")
     ordering = ("name", "id")

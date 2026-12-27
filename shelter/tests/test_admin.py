@@ -68,6 +68,26 @@ class AdminTests(TestCase):
         self.assertFalse(pet.accepting_requests)
         self.assertEqual(pet.adoption_requests.count(), 2)
 
+    def test_pet_age_history(self):
+        """История Рекса показывает оба возраста и автора изменения."""
+        pet = Pet.objects.get(name="Рекс")
+        url = reverse("admin:shelter_pet_change", args=[pet.pk])
+        response = self.client.post(url, {
+            "name": pet.name, "shelter": pet.shelter_id, "species": pet.species,
+            "age_months": 25, "vaccinated": "on", "accepting_requests": "on",
+            "_save": "1",
+        })
+        self.assertEqual(response.status_code, 302)
+        old, new = pet.history.order_by("history_id")
+        self.assertEqual((old.age_months, new.age_months), (24, 25))
+        self.assertEqual(new.history_user, self.staff)
+
+        url = reverse("admin:shelter_pet_history", args=[pet.pk])
+        response = self.client.get(url)
+        self.assertContains(response, "<td>24</td>", html=True)
+        self.assertContains(response, "<td>25</td>", html=True)
+        self.assertContains(response, "demo_staff")
+
     def test_find_request(self):
         """Сотрудник читает заявки, но не изменяет их."""
         url = reverse("admin:shelter_adoptionrequest_changelist")

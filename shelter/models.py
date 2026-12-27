@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.db import models
+from simple_history.models import HistoricalRecords
 
 
 class Shelter(models.Model):
@@ -31,6 +32,7 @@ class Pet(models.Model):
     age_months = models.PositiveIntegerField("возраст в месяцах")
     species = models.CharField("вид", max_length=50)
     vaccinated = models.BooleanField("привит", default=False)
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = "питомец"
