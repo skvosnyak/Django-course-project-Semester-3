@@ -41,3 +41,18 @@ class AdoptionRequestSerializer(serializers.ModelSerializer):
         if not pet.accepting_requests:
             raise serializers.ValidationError("Приём заявок закрыт.")
         return pet
+
+
+class CurrentPetDefault:
+    """Выбрать питомца по адресу до проверки доступности и уникальности."""
+
+    requires_context = True
+
+    def __call__(self, serializer_field):
+        return serializer_field.context["view"].get_object()
+
+
+class PetAdoptionRequestSerializer(AdoptionRequestSerializer):
+    """В форме на странице питомца пользователь вводит только сообщение."""
+
+    pet = serializers.HiddenField(default=CurrentPetDefault())

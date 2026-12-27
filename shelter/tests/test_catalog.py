@@ -91,3 +91,22 @@ class PetCatalogTests(APITestCase):
         """Поиск по части клички учитывает фильтры и игнорирует регистр."""
         self.assert_names(["Барс", "Барсик"], search="барс")
         self.assert_names(["Барс"], search="барс", accepting_requests="true")
+
+    def test_available(self):
+        """Гость видит только доступных питомцев, включая обеих Лун."""
+        response = self.client.get(reverse("pet-available"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 8)
+        self.assertCountEqual(
+            [pet["name"] for pet in response.data["results"]],
+            ["Рекс", "Барс", "Луна", "Бим", "Луна", "Пушок", "Марта", "Гром"],
+        )
+        self.assertTrue(all(pet["accepting_requests"] for pet in response.data["results"]))
+
+    def test_available_with_search_and_filters(self):
+        """Условия каталога не открывают доступ к закрытым карточкам в подборке."""
+        url = reverse("pet-available")
+        response = self.client.get(url, {"search": "барс", "species": "cat"})
+        self.assertEqual([pet["name"] for pet in response.data["results"]], ["Барс"])
+        response = self.client.get(url, {"accepting_requests": "false"})
+        self.assertEqual(response.data["results"], [])

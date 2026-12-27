@@ -98,3 +98,68 @@ class AdoptionRequestAPITests(APITestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["id"], response_anna.data["id"])
         self.assertEqual(AdoptionRequest.objects.count(), 2)
+
+    def post_both(self):
+        """Отправить одинаковое сообщение через оба адреса создания заявки."""
+        url = reverse("pet-create-adoption-requests", args=[self.pet.pk])
+        return (
+            self.client.post(self.url, self.payload, format="json"),
+            self.client.post(url, {"message": self.payload["message"]}, format="json"),
+        )
+
+    def test_create_from_pet(self):
+        """Для подачи из карточки достаточно сообщения."""
+        self.client.force_login(self.user)
+        url = reverse("pet-create-adoption-requests", args=[self.pet.pk])
+        response = self.client.post(url, {"message": self.payload["message"]}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        application = AdoptionRequest.objects.get()
+        self.assertEqual(application.pet, self.pet)
+        self.assertEqual(application.owner, self.user)
+        self.assertEqual(response.data, {"id": application.pk, **self.payload})
+
+    def test_url_and_session_override_body(self):
+        """Подмена владельца и питомца в JSON не влияет на запись."""
+        other = Pet.objects.create(
+            name="Барс", shelter=self.shelter, species="cat", age_months=12
+        )
+        self.client.force_login(self.user)
+        url = reverse("pet-create-adoption-requests", args=[self.pet.pk])
+        data = {**self.payload, "owner": self.other_user.pk, "pet": other.pk}
+        response = self.client.post(url, data, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        application = AdoptionRequest.objects.get()
+        self.assertEqual(application.pet, self.pet)
+        self.assertEqual(application.owner, self.user)
+
+    def test_both_routes_require_login(self):
+        """Гостю отказано на обоих адресах."""
+        for response in self.post_both():
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(AdoptionRequest.objects.exists())
+
+    def test_both_routes_reject_closed_pet(self):
+        """Оба адреса возвращают одинаковое объяснение при закрытом приёме."""
+        self.client.force_login(self.user)
+        self.pet.accepting_requests = False
+        self.pet.save(update_fields=["accepting_requests"])
+        for response in self.post_both():
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(response.data, {"pet": ["Приём заявок закрыт."]})
+        self.assertFalse(AdoptionRequest.objects.exists())
+
+    def test_duplicate_across_routes(self):
+        """Заявка на питомца остаётся единственной при смене способа подачи."""
+        self.client.force_login(self.user)
+        created, duplicate = self.post_both()
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(AdoptionRequest.objects.get().pk, created.data["id"])
+
+    def test_unknown_pet(self):
+        """При неизвестном ID питомца в адресе заявка не создаётся."""
+        self.client.force_login(self.user)
+        url = reverse("pet-create-adoption-requests", args=[self.pet.pk + 1])
+        response = self.client.post(url, {"message": "Привет"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(AdoptionRequest.objects.exists())
