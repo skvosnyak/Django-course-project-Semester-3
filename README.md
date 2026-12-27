@@ -167,6 +167,27 @@ docker compose exec shelter-app python manage.py test shelter.tests.test_adoptio
 
 Строки отсортированы по приюту, кличке и ID. Для сверки откройте карточку Барса. В файле должны быть его числовой ID, кличка, «Добрые лапы», «Кошка», 12 месяцев, «Да» и «Открыт». Проверки в `shelter/tests/test_export.py` открывают скачанные файлы и сравнивают строки с БД.
 
+### Два ORM-запроса с Q
+
+После `make project-up` и `make seed` откройте `make shell`. При локальном запуске используйте `python manage.py shell` после загрузки демоданных. Выполните в оболочке Django следующий код.
+
+```python
+from shelter.models import Shelter
+from shelter.queries import available_cats_or_young, available_vaccinated_cats_and_dogs
+
+shelter = Shelter.objects.get(name="Второй дом")
+first = available_cats_or_young(shelter)
+second = available_vaccinated_cats_and_dogs()
+fields = ("name", "shelter__name", "species", "age_months", "accepting_requests", "vaccinated")
+print(list(first.values_list(*fields)))
+print(list(second.values_list(*fields)))
+```
+
+1. **Кошки или молодые питомцы выбранного приюта с открытым приёмом.** Для проекта выбран порог 12 месяцев включительно. Во «Втором доме» попадут Гром (собака, ровно 12 месяцев), Марта (кошка, 18 месяцев) и Пушок (кролик, 9 месяцев). Барсик — кошка, но приём закрыт. Барс живёт в другом приюте.
+2. **Привитые кошки или собаки с открытым приёмом во всех приютах.** Попадут Барс, Гром, Луна из «Второго дома» и Рекс. У Луны из «Добрых лап» нет прививки. Пушок привит и приём открыт, но его вид — кролик.
+
+В `shelter/queries.py` скобки объединяют альтернативы через `|`, оператор `&` связывает их с обязательными условиями, а `~` исключает закрытый приём в первом запросе и отсутствие прививки во втором. Для просмотра SQL выполните `print(first.query)` и `print(second.query)`.
+
 ### Разработка в контейнере
 
 После `make project-up` команды Django выполняются в работающем контейнере. Каталоги config и shelter подключены с хоста. Изменения Python-кода подхватываются автоматически.
