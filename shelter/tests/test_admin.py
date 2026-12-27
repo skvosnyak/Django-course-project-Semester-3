@@ -8,7 +8,7 @@ from django.core.management.base import CommandError
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import AdoptionRequest, Pet, Shelter
+from ..models import AdoptionRequest, Pet, Shelter
 
 
 class AdminTests(TestCase):
