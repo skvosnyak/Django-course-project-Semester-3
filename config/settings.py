@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "django_filters",
     "simple_history",
+    "import_export",
     "shelter.apps.ShelterConfig",
     'django.contrib.admin',
     'django.contrib.auth',

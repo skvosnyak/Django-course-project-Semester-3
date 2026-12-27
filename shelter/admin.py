@@ -2,9 +2,12 @@
 
 from django.contrib import admin
 from django.db.models import Count
+from import_export.admin import ExportMixin
+from import_export.formats.base_formats import XLSX
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import AdoptionRequest, Pet, Shelter
+from .resources import PetResource
 
 
 class PetInline(admin.TabularInline):
@@ -34,8 +37,12 @@ class ShelterAdmin(admin.ModelAdmin):
 
 
 @admin.register(Pet)
-class PetAdmin(SimpleHistoryAdmin):
-    """Поиск и редактирование карточек питомцев."""
+class PetAdmin(ExportMixin, SimpleHistoryAdmin):
+    """Поиск, редактирование и выгрузка карточек питомцев."""
+
+    resource_classes = (PetResource,)
+    export_formats = (XLSX,)
+    skip_export_form = True
 
     list_display = ("name", "shelter", "species", "age_months", "vaccinated",
                     "accepting_requests")
@@ -48,6 +55,14 @@ class PetAdmin(SimpleHistoryAdmin):
         ("Карточка питомца", {"fields": ("name", "shelter", "species", "age_months")}),
         ("Вакцинация и знакомство", {"fields": ("vaccinated", "accepting_requests")}),
     )
+
+    def has_export_permission(self, request):
+        """Для экспорта требуется доступ к просмотру питомцев."""
+        return self.has_view_permission(request)
+
+    def get_export_queryset(self, request):
+        """Сохранить отбор в админке и сгруппировать строки по приютам."""
+        return super().get_export_queryset(request).order_by("shelter__name", "name", "id")
 
 
 @admin.register(AdoptionRequest)
