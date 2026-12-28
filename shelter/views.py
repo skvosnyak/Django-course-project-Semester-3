@@ -4,7 +4,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 
@@ -13,12 +13,20 @@ from .models import AdoptionRequest, Pet
 from .serializers import (
     AdoptionRequestSerializer,
     PetAdoptionRequestSerializer,
+    PetAgeSerializer,
     PetSerializer,
 )
 
 
 class PetPagination(PageNumberPagination):
     page_size = 10
+
+
+class CanChangePetAge(BasePermission):
+    """Доступ к редактированию возраста для сотрудников каталога."""
+
+    def has_permission(self, request, view):
+        return request.user.is_staff and request.user.has_perm("shelter.change_pet")
 
 
 class PetViewSet(ReadOnlyModelViewSet):
@@ -41,6 +49,24 @@ class PetViewSet(ReadOnlyModelViewSet):
     def available(self, request):
         """Питомцы с открытым приёмом заявок."""
         return self.list(request)
+
+    @action(
+        detail=True,
+        methods=["get", "put"],
+        authentication_classes=[SessionAuthentication],
+        permission_classes=[CanChangePetAge],
+        serializer_class=PetAgeSerializer,
+        filter_backends=[],
+    )
+    def age(self, request, pk=None):
+        """Просмотреть или изменить возраст в месяцах."""
+        pet = self.get_object()
+        if request.method == "PUT":
+            serializer = self.get_serializer(pet, data=request.data)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
+        return Response(self.get_serializer(pet).data)
 
     @action(
         detail=True,

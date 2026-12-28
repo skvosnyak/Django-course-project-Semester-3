@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
 from .models import AdoptionRequest, Pet
 
@@ -23,6 +24,25 @@ class PetSerializer(serializers.ModelSerializer):
         )
 
 
+class PetAgeSerializer(serializers.ModelSerializer):
+    """Возраст питомца в полных месяцах."""
+
+    class Meta:
+        model = Pet
+        fields = ("age_months",)
+        extra_kwargs = {
+            "age_months": {
+                "min_value": 0,
+                "error_messages": {"min_value": "Возраст не может быть отрицательным."},
+            },
+        }
+
+    def update(self, instance, validated_data):
+        instance.age_months = validated_data["age_months"]
+        instance.save(update_fields=["age_months"])
+        return instance
+
+
 class AdoptionRequestSerializer(serializers.ModelSerializer):
     owner = serializers.HiddenField(
         default=serializers.CurrentUserDefault(),
@@ -36,6 +56,13 @@ class AdoptionRequestSerializer(serializers.ModelSerializer):
             "owner",
             "message",
         )
+        validators = [
+            UniqueTogetherValidator(
+                queryset=AdoptionRequest.objects.all(),
+                fields=("owner", "pet"),
+                message="Вы уже подали заявку на этого питомца.",
+            ),
+        ]
 
     def validate_pet(self, pet):
         if not pet.accepting_requests:

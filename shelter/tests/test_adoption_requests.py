@@ -1,6 +1,7 @@
 """Проверки подачи заявок на знакомство через API."""
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -149,12 +150,30 @@ class AdoptionRequestAPITests(APITestCase):
         self.assertFalse(AdoptionRequest.objects.exists())
 
     def test_duplicate_across_routes(self):
-        """Заявка на питомца остаётся единственной при смене способа подачи."""
+        """Повторная подача через любой адрес сохраняет исходную заявку."""
         self.client.force_login(self.user)
-        created, duplicate = self.post_both()
+        created = self.client.post(self.url, self.payload, format="json")
         self.assertEqual(created.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(AdoptionRequest.objects.get().pk, created.data["id"])
+        self.payload["message"] = "Повторная заявка"
+        for duplicate in self.post_both():
+            self.assertEqual(duplicate.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(duplicate.data, {
+                "non_field_errors": ["Вы уже подали заявку на этого питомца."],
+            })
+        application = AdoptionRequest.objects.get()
+        self.assertEqual(application.pk, created.data["id"])
+        self.assertEqual(application.owner, self.user)
+        self.assertEqual(application.pet, self.pet)
+        self.assertEqual(application.message, created.data["message"])
+
+    def test_database_rejects_duplicate(self):
+        """Ограничение пары действует и при прямой записи через ORM."""
+        original = AdoptionRequest.objects.create(
+            owner=self.user, pet=self.pet, message="Первая заявка",
+        )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            AdoptionRequest.objects.create(owner=self.user, pet=self.pet, message="Дубль")
+        self.assertEqual(AdoptionRequest.objects.get(), original)
 
     def test_unknown_pet(self):
         """При неизвестном ID питомца в адресе заявка не создаётся."""
