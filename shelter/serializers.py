@@ -24,6 +24,12 @@ class PetSerializer(serializers.ModelSerializer):
         )
 
 
+class PetAgeFilterSerializer(serializers.Serializer):
+    """Нижняя граница возраста в параметрах каталога."""
+
+    age_min = serializers.IntegerField(min_value=0)
+
+
 class PetAgeSerializer(serializers.ModelSerializer):
     """Возраст питомца в полных месяцах."""
 

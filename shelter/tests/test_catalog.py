@@ -50,6 +50,46 @@ class PetCatalogTests(APITestCase):
         for pet in page["results"]:
             self.assertEqual(pet["shelter"], self.shelter.pk)
 
+    def test_shelter_path(self):
+        """Путь и FilterSet возвращают одних и тех же питомцев."""
+        url = reverse("shelter-pets", kwargs={"shelter_id": self.shelter.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, self.get_page(shelter=self.shelter.pk))
+
+        response = self.client.get(url, {"age_min": 12, "age_max": 12})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([pet["name"] for pet in response.data["results"]], ["Гром"])
+
+    def test_empty_and_unknown_shelters(self):
+        """Пустой каталог существующего приюта отличается от неизвестного приюта."""
+        empty = Shelter.objects.create(name="Новый дом")
+        url = reverse("shelter-pets", args=[empty.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["results"], [])
+        empty.delete()
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_age_min(self):
+        """Нижняя граница включительна и работает вместе с фильтрами каталога."""
+        self.assert_names(["Марта", "Рекс", "Луна", "Дружок"], age_min=18)
+        self.assert_names(["Барс", "Гром"], age_min=12, age_max=12)
+        self.assertEqual(self.get_page(age_min=0)["count"], 11)
+        response = self.client.get(reverse("pet-available"), {"age_min": 18})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            [pet["name"] for pet in response.data["results"]], ["Марта", "Рекс", "Луна"]
+        )
+
+    def test_invalid_age_min(self):
+        """Некорректный параметр даёт ошибку с указанием поля."""
+        for value in ("-1", "1.5", "abc", ""):
+            with self.subTest(value=value):
+                response = self.client.get(self.url, {"age_min": value})
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("age_min", response.data)
+
     def test_age_max(self):
         """Возраст 12 месяцев входит в выборку, 13 месяцев уже нет."""
         page = self.get_page(age_max=12)

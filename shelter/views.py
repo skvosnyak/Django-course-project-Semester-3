@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import mixins, status
 from rest_framework.authentication import SessionAuthentication
@@ -9,10 +10,11 @@ from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet, ReadOnlyModelViewSet
 
 from .filters import PetFilter
-from .models import AdoptionRequest, Pet
+from .models import AdoptionRequest, Pet, Shelter
 from .serializers import (
     AdoptionRequestSerializer,
     PetAdoptionRequestSerializer,
+    PetAgeFilterSerializer,
     PetAgeSerializer,
     PetSerializer,
 )
@@ -41,8 +43,15 @@ class PetViewSet(ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        if "shelter_id" in self.kwargs:
+            shelter = get_object_or_404(Shelter, pk=self.kwargs["shelter_id"])
+            queryset = queryset.filter(shelter=shelter)
         if self.action == "available":
-            return queryset.filter(accepting_requests=True)
+            queryset = queryset.filter(accepting_requests=True)
+        if self.action in ("list", "available") and "age_min" in self.request.query_params:
+            params = PetAgeFilterSerializer(data=self.request.query_params)
+            params.is_valid(raise_exception=True)
+            queryset = queryset.filter(age_months__gte=params.validated_data["age_min"])
         return queryset
 
     @action(detail=False, methods=["get"])
